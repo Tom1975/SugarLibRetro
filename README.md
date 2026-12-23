@@ -14,7 +14,8 @@ emulator of the Amstrad CPC 464, 664, 6128 and 6128 Plus, for RetroArch and the 
 - Picture: 768 x 272, the visible part of the PAL frame, 50.08 frames a second.
 - Sound: 44100 Hz stereo.
 - Keyboard: the keys of the host on the CPC matrix, by position (UK layout).
-- Joysticks: two joypads, Fire 1 = B, Fire 2 = A.
+- Joysticks: two joypads, Fire 1 = B, Fire 2 = A. Joypad 1 also types RETURN (Start), SPACE (Select), 1 (X), 2 (L),
+  3 (R), for the menus of the games.
 - Save states.
 
 The ROMs, machine files and Plus system cartridges are built into the core: they are written in

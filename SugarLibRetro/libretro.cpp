@@ -97,7 +97,15 @@ namespace
       { RETROK_TAB, 8, 4 }, { RETROK_a, 8, 5 }, { RETROK_CAPSLOCK, 8, 6 }, { RETROK_z, 8, 7 },
       { RETROK_BACKSPACE, 9, 7 },
    };
-   const size_t kNbKeys = sizeof(kKeys) / sizeof(kKeys[0]);
+
+   // Keys on the free buttons of joypad 1, to answer the menus of the games without a keyboard
+   const KeyEntry kPadKeys[] = {
+      { RETRO_DEVICE_ID_JOYPAD_START, 2, 2 },   // RETURN
+      { RETRO_DEVICE_ID_JOYPAD_SELECT, 5, 7 },  // SPACE
+      { RETRO_DEVICE_ID_JOYPAD_X, 8, 0 },       // 1
+      { RETRO_DEVICE_ID_JOYPAD_L, 8, 1 },       // 2
+      { RETRO_DEVICE_ID_JOYPAD_R, 7, 1 },       // 3
+   };
 
    ///////////////////////////////////////////////////
    // State
@@ -126,7 +134,8 @@ namespace
    // The first frame after a state is loaded is drawn from the middle of the screen : it is not shown
    bool skip_frame_ = false;
 
-   bool key_down_[kNbKeys] = {};
+   // Matrix keys pressed by the frontend (keyboard or joypad), as last sent to CPCCore
+   bool matrix_down_[10][8] = {};
    unsigned int joy_sent_[2] = {};
    std::vector<int16_t> samples_;
    size_t serialize_size_ = 0;
@@ -283,13 +292,25 @@ namespace
       input_poll_cb();
 
       KeyboardHandler* keyboard = engine_->GetKeyboardHandler();
-      for (size_t i = 0; i < kNbKeys; i++)
+      // A matrix key is down when one of its keyboard keys or joypad buttons is
+      bool down[10][8] = {};
+      for (const auto& key : kKeys)
       {
-         const bool down = input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, kKeys[i].retro_key) != 0;
-         if (down != key_down_[i])
+         if (input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, key.retro_key) != 0) down[key.line][key.bit] = true;
+      }
+      for (const auto& key : kPadKeys)
+      {
+         if (input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, key.retro_key) != 0) down[key.line][key.bit] = true;
+      }
+      for (unsigned int line = 0; line < 10; line++)
+      {
+         for (unsigned int bit = 0; bit < 8; bit++)
          {
-            keyboard->KeyAction(kKeys[i].line, kKeys[i].bit, down);
-            key_down_[i] = down;
+            if (down[line][bit] != matrix_down_[line][bit])
+            {
+               keyboard->KeyAction(line, bit, down[line][bit]);
+               matrix_down_[line][bit] = down[line][bit];
+            }
          }
       }
 
@@ -539,6 +560,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
       { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Right" },
       { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Fire 1" },
       { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Fire 2" },
+      { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START, "RETURN" },
+      { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, "SPACE" },
+      { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X, "Key 1" },
+      { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L, "Key 2" },
+      { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R, "Key 3" },
       { 1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Up" },
       { 1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Down" },
       { 1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Left" },

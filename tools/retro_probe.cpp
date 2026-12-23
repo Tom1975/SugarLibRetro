@@ -3,7 +3,8 @@
 //
 // retro_probe <core.so> <system dir> <frames> <out.ppm> [content] [options] [key=frame,...] [swap=frame:index]
 //   options : "key=value;key=value" (a value alone : sugarbox_machine)
-//   key=frame : the key (a, b..., or "space" "return" "comma") pressed during 3 frames from that frame
+//   key=frame : the key (a, b..., or "space" "return" "comma"), or the joypad button ("start" "select" "padx"),
+//               pressed during 3 frames from that frame
 //   swap=frame:index : at that frame, ejects the disk, selects the image index and inserts it
 
 #include <cstdarg>
@@ -27,7 +28,8 @@ static size_t nb_samples = 0;
 static long long sample_energy = 0;
 static int frames_with_picture = 0;
 static int current_frame = 0;
-static std::map<int, unsigned> key_presses;   // frame -> RETROK
+static std::map<int, unsigned> key_presses;   // frame -> RETROK, or kPad + joypad button
+static const unsigned kPad = 0x10000;
 
 static void Log(enum retro_log_level, const char* fmt, ...)
 {
@@ -107,7 +109,9 @@ static void InputPoll() {}
 
 static int16_t InputState(unsigned port, unsigned device, unsigned, unsigned id)
 {
-   if (port != 0 || device != RETRO_DEVICE_KEYBOARD) return 0;
+   if (port != 0 || (device != RETRO_DEVICE_KEYBOARD && device != RETRO_DEVICE_JOYPAD)) return 0;
+   // Joypad buttons are kept with kPad added to their id
+   if (device == RETRO_DEVICE_JOYPAD) id += kPad;
    for (const auto& press : key_presses)
    {
       if (press.second == id && current_frame >= press.first && current_frame < press.first + 3) return 1;
@@ -165,7 +169,9 @@ int main(int argc, char** argv)
          const std::string item = list.substr(start, end - start);
          const size_t eq = item.find('=');
          std::string key = item.substr(0, eq);
-         unsigned code = key == "space" ? RETROK_SPACE : key == "return" ? RETROK_RETURN : key == "comma" ? RETROK_COMMA : static_cast<unsigned>(key[0]);
+         unsigned code = key == "space" ? RETROK_SPACE : key == "return" ? RETROK_RETURN : key == "comma" ? RETROK_COMMA :
+            key == "start" ? kPad + RETRO_DEVICE_ID_JOYPAD_START : key == "select" ? kPad + RETRO_DEVICE_ID_JOYPAD_SELECT :
+            key == "padx" ? kPad + RETRO_DEVICE_ID_JOYPAD_X : static_cast<unsigned>(key[0]);
          key_presses[atoi(item.c_str() + eq + 1)] = code;
          start = end + 1;
       }
