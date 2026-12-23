@@ -1,7 +1,10 @@
 #include "Resources.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -12,7 +15,13 @@ bool ExtractResources(const std::string& base_directory, std::string& error)
    {
       const fs::path target = base / fs::u8path(resource->path);
       std::error_code ec;
-      if (fs::exists(target, ec)) continue;
+      // A file of the same content is kept ; another one (older core) is replaced
+      if (fs::exists(target, ec) && fs::file_size(target, ec) == resource->size)
+      {
+         std::ifstream in(target, std::ios::binary);
+         std::vector<char> present((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+         if (present.size() == resource->size && std::equal(present.begin(), present.end(), reinterpret_cast<const char*>(resource->data))) continue;
+      }
 
       fs::create_directories(target.parent_path(), ec);
       std::ofstream out(target, std::ios::binary);

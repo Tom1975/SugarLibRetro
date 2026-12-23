@@ -12,6 +12,7 @@ struct EmbeddedResource
 
 extern const EmbeddedResource kResources[];
 
-// Writes the embedded files missing in base_directory (a file already there is kept : the user may have
-// changed it). Returns false if a file could not be written.
+// Writes the embedded files into base_directory, when missing or different (a new core brings new files : they
+// are the files of the core, another ROM or machine file goes under another name). Returns false if a file
+// could not be written.
 bool ExtractResources(const std::string& base_directory, std::string& error);

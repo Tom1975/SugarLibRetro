@@ -263,9 +263,10 @@ namespace
          if (engine_->LoadTape(path) != 0) return false;
          if (autorun_)
          {
-            // RUN" waits for PLAY : the tape plays at once
+            // PLAY is pressed at once
             if (machine_->has_disk) engine_->Paste("|TAPE\r");
-            engine_->Paste("RUN\"\r");
+            // RUN" then the key that answers "Press PLAY then any key"
+            engine_->Paste("RUN\"\r\r");
             engine_->GetTape()->Play();
          }
          return true;

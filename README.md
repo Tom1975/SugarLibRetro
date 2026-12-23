@@ -17,8 +17,11 @@ emulator of the Amstrad CPC 464, 664, 6128 and 6128 Plus, for RetroArch and the 
 - Joysticks: two joypads, Fire 1 = B, Fire 2 = A.
 - Save states.
 
-The ROMs, machine files and Plus system cartridges are built into the core: at the first start, they are written in
-`<RetroArch system directory>/Sugarbox`.
+The ROMs, machine files and Plus system cartridges are built into the core: they are written in
+`<RetroArch system directory>/Sugarbox` when missing or different (a new core brings its own files).
+
+`resources/CONF/KeyboardMaps.ini` differs from the one of SugarboxV2: the ENGLISH map has the key `@` / `|` (line 3,
+bit 2), without which `|TAPE` and `|CPM` cannot be typed on a UK machine.
 
 ## Build
 
