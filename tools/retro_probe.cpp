@@ -1,8 +1,11 @@
 // Minimal libretro frontend to check the core without RetroArch : loads the core, runs frames, writes the
 // last frame as a PPM picture and says how many audio samples came.
 //
-// retro_probe <core.so> <system dir> <frames> <out.ppm> [content] [machine option] [key=frame,...]
-//   key=frame : the key (a, b..., or "space" "return" "comma") pressed during 3 frames from that frame
+// retro_probe <core.so> <system dir> <frames> <out.ppm> [content] [options] [key=frame,...] [swap=frame:index]
+//   options : "key=value;key=value" (a value alone : sugarbox_machine)
+//   key=frame : the key (a, b..., or "space" "return" "comma"), or the joypad button ("start" "select" "padx"),
+//               pressed during 3 frames from that frame
+//   swap=frame:index : at that frame, ejects the disk, selects the image index and inserts it
 
 #include <cstdarg>
 #include <cstdio>
@@ -16,14 +19,17 @@
 #include "../SugarLibRetro/libretro.h"
 
 static std::string system_dir;
-static std::string machine;
+static std::map<std::string, std::string> options;
+static retro_disk_control_ext_callback disk_control = {};
+static bool has_disk_control = false;
 static std::vector<uint32_t> frame;
 static unsigned frame_w = 0, frame_h = 0;
 static size_t nb_samples = 0;
 static long long sample_energy = 0;
 static int frames_with_picture = 0;
 static int current_frame = 0;
-static std::map<int, unsigned> key_presses;   // frame -> RETROK
+static std::map<int, unsigned> key_presses;   // frame -> RETROK, or kPad + joypad button
+static const unsigned kPad = 0x10000;
 
 static void Log(enum retro_log_level, const char* fmt, ...)
 {
@@ -48,13 +54,31 @@ static bool Environment(unsigned cmd, void* data)
    case RETRO_ENVIRONMENT_GET_VARIABLE:
    {
       auto* var = static_cast<retro_variable*>(data);
-      if (strcmp(var->key, "sugarbox_machine") == 0 && !machine.empty())
-      {
-         var->value = machine.c_str();
-         return true;
-      }
-      return false;
+      auto it = options.find(var->key);
+      if (it == options.end()) return false;
+      var->value = it->second.c_str();
+      return true;
    }
+   case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+      *static_cast<unsigned*>(data) = 2;
+      return true;
+   case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+   {
+      for (auto* def = static_cast<retro_core_options_v2*>(data)->definitions; def->key != nullptr; def++)
+      {
+         int n = 0;
+         while (def->values[n].value != nullptr) n++;
+         printf("option %s (%s) : %d values, default %s\n", def->key, def->category_key, n, def->default_value);
+      }
+      return true;
+   }
+   case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
+      *static_cast<unsigned*>(data) = 1;
+      return true;
+   case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
+      disk_control = *static_cast<const retro_disk_control_ext_callback*>(data);
+      has_disk_control = true;
+      return true;
    case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
       *static_cast<bool*>(data) = false;
       return true;
@@ -85,7 +109,9 @@ static void InputPoll() {}
 
 static int16_t InputState(unsigned port, unsigned device, unsigned, unsigned id)
 {
-   if (port != 0 || device != RETRO_DEVICE_KEYBOARD) return 0;
+   if (port != 0 || (device != RETRO_DEVICE_KEYBOARD && device != RETRO_DEVICE_JOYPAD)) return 0;
+   // Joypad buttons are kept with kPad added to their id
+   if (device == RETRO_DEVICE_JOYPAD) id += kPad;
    for (const auto& press : key_presses)
    {
       if (press.second == id && current_frame >= press.first && current_frame < press.first + 3) return 1;
@@ -114,7 +140,24 @@ int main(int argc, char** argv)
    system_dir = argv[2];
    const int nb_frames = atoi(argv[3]);
    const char* content = (argc > 5 && argv[5][0] != 0) ? argv[5] : nullptr;
-   if (argc > 6) machine = argv[6];
+   if (argc > 6 && argv[6][0] != 0)
+   {
+      std::string list = argv[6];
+      if (list.find('=') == std::string::npos) list = "sugarbox_machine=" + list;
+      size_t start = 0;
+      while (start < list.size())
+      {
+         size_t end = list.find(';', start);
+         if (end == std::string::npos) end = list.size();
+         const std::string item = list.substr(start, end - start);
+         const size_t eq = item.find('=');
+         options[item.substr(0, eq)] = item.substr(eq + 1);
+         start = end + 1;
+      }
+   }
+   int swap_frame = -1;
+   unsigned swap_index = 0;
+   if (argc > 8) sscanf(argv[8], "swap=%d:%u", &swap_frame, &swap_index);
    if (argc > 7)
    {
       std::string list = argv[7];
@@ -126,7 +169,9 @@ int main(int argc, char** argv)
          const std::string item = list.substr(start, end - start);
          const size_t eq = item.find('=');
          std::string key = item.substr(0, eq);
-         unsigned code = key == "space" ? RETROK_SPACE : key == "return" ? RETROK_RETURN : key == "comma" ? RETROK_COMMA : static_cast<unsigned>(key[0]);
+         unsigned code = key == "space" ? RETROK_SPACE : key == "return" ? RETROK_RETURN : key == "comma" ? RETROK_COMMA :
+            key == "start" ? kPad + RETRO_DEVICE_ID_JOYPAD_START : key == "select" ? kPad + RETRO_DEVICE_ID_JOYPAD_SELECT :
+            key == "padx" ? kPad + RETRO_DEVICE_ID_JOYPAD_X : static_cast<unsigned>(key[0]);
          key_presses[atoi(item.c_str() + eq + 1)] = code;
          start = end + 1;
       }
@@ -155,8 +200,29 @@ int main(int argc, char** argv)
    Sym<void (*)(retro_system_av_info*)>(lib, "retro_get_system_av_info")(&av);
    printf("av: %ux%u, %.3f fps, %.0f Hz\n", av.geometry.base_width, av.geometry.base_height, av.timing.fps, av.timing.sample_rate);
 
+   if (has_disk_control)
+   {
+      printf("disk control : %u image(s)", disk_control.get_num_images());
+      for (unsigned i = 0; i < disk_control.get_num_images(); i++)
+      {
+         char label[256] = { 0 };
+         if (disk_control.get_image_label(i, label, sizeof(label))) printf(" [%u] %s", i, label);
+      }
+      printf("\n");
+   }
+
    auto run = Sym<void (*)()>(lib, "retro_run");
-   for (current_frame = 0; current_frame < nb_frames; current_frame++) run();
+   for (current_frame = 0; current_frame < nb_frames; current_frame++)
+   {
+      if (current_frame == swap_frame && has_disk_control)
+      {
+         const bool ok = disk_control.set_eject_state(true) && disk_control.set_image_index(swap_index)
+            && disk_control.set_eject_state(false);
+         printf("swap to image %u at frame %d : %s (index %u, ejected %d)\n", swap_index, swap_frame, ok ? "ok" : "FAILED",
+            disk_control.get_image_index(), disk_control.get_eject_state());
+      }
+      run();
+   }
 
    // Picture before the save state round trip
    const std::vector<uint32_t> before = frame;
@@ -166,10 +232,10 @@ int main(int argc, char** argv)
    std::vector<unsigned char> state(size);
    const bool saved = Sym<bool (*)(void*, size_t)>(lib, "retro_serialize")(state.data(), size);
    const bool loaded = saved && Sym<bool (*)(const void*, size_t)>(lib, "retro_unserialize")(state.data(), size);
-   for (int i = 0; i < 25; i++) run();
+   run();
 
-   printf("frames run: %d, with picture: %d, audio frames: %zu (%.1f per video frame), mean level %lld\n", nb_frames + 25,
-      frames_with_picture, nb_samples, static_cast<double>(nb_samples) / (nb_frames + 25),
+   printf("frames run: %d, with picture: %d, audio frames: %zu (%.1f per video frame), mean level %lld\n", nb_frames + 1,
+      frames_with_picture, nb_samples, static_cast<double>(nb_samples) / (nb_frames + 1),
       nb_samples ? sample_energy / static_cast<long long>(nb_samples * 2) : 0);
    printf("serialize: %zu bytes, save %s, load %s\n", size, saved ? "ok" : "FAILED", loaded ? "ok" : "FAILED");
 

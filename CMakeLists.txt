@@ -14,4 +14,12 @@ set(GENERATE_UNITTESTS OFF CACHE BOOL "" FORCE)
 set(GENERATE_BENCHMARK OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(CPCCore)
+
+# Some CPCCore sources use std::transform without <algorithm> (BreakpointToken.cpp, IDisk.cpp) : the compilers of
+# the CI do not include it through another header. To remove once CPCCore includes it itself.
+if (MSVC)
+   target_compile_options(CPCCoreEmu PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/FIalgorithm>)
+else()
+   target_compile_options(CPCCoreEmu PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-include algorithm>)
+endif()
 add_subdirectory(SugarLibRetro)
