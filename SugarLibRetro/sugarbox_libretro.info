@@ -1,0 +1,35 @@
+# Software Information
+display_name = "Amstrad - CPC / CPC+ (Sugarbox)"
+authors = "Thomas Guillemin"
+supported_extensions = "dsk|edsk|hfe|ipf|scp|raw|cdt|tzx|wav|voc|csw|sna|cpr"
+corename = "Sugarbox"
+categories = "Emulator"
+license = "MIT"
+permissions = ""
+display_version = "0.2.0"
+
+# Hardware Information
+manufacturer = "Amstrad"
+systemname = "CPC"
+systemid = "amstrad_cpc"
+
+# Libretro Features
+supports_no_game = "true"
+savestate = "true"
+savestate_features = "basic"
+cheats = "false"
+input_descriptors = "true"
+memory_descriptors = "false"
+libretro_saves = "false"
+core_options = "true"
+core_options_version = "1.0"
+load_subsystem = "false"
+hw_render = "false"
+needs_fullpath = "true"
+disk_control = "false"
+is_experimental = "true"
+
+# BIOS / Firmware
+firmware_count = 0
+
+description = "Sugarbox runs CPCCore, an Amstrad CPC emulator that models the chips of the machine (Z80, CRTC 0 to 4, Gate Array, ASIC of the Plus, FDC, PSG). The ROMs of the 464, 664, 6128 and 6128 Plus are built into the core."

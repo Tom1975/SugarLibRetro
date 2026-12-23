@@ -1,8 +1,36 @@
 # SugarLibRetro
 
-Master branch build status : 
-[![Build Status](https://travis-ci.com/Tom1975/SugarLibRetro.svg?branch=master)](https://travis-ci.com/Tom1975/SugarLibRetro)
-[![Build status](https://ci.appveyor.com/api/projects/status/jfdxa7debkgm40nx/branch/master?svg=true)](https://ci.appveyor.com/project/Tom1975/sugarlibretro/branch/master)
+Libretro core of [Sugarbox](https://github.com/Tom1975/SugarboxV2): the [CPCCore](https://github.com/Tom1975/CPCCore)
+emulator of the Amstrad CPC 464, 664, 6128 and 6128 Plus, for RetroArch and the other libretro frontends.
 
-Retroarch Core emulating Amstrad CPC/CPC+/GX4000
+## What works
 
+- Machines (core option `Machine`): CPC 6128 (UK, FR, SP), CPC 464 (UK, FR), CPC 664 (UK), CPC 6128 Plus (EN, FR).
+  A cartridge (`.cpr`) starts a 6128 Plus.
+- Content: disks (`dsk`, `edsk`, `hfe`, `ipf`, `scp`, `raw`), tapes (`cdt`, `tzx`, `wav`, `voc`, `csw`), snapshots
+  (`sna`), cartridges (`cpr`). A disk or a tape is run at start (core option `Run the disk or tape at start`).
+- Picture: 768 x 272, the visible part of the PAL frame, 50.08 frames a second.
+- Sound: 44100 Hz stereo.
+- Keyboard: the keys of the host on the CPC matrix, by position (UK layout).
+- Joysticks: two joypads, Fire 1 = B, Fire 2 = A.
+- Save states.
+
+The ROMs, machine files and Plus system cartridges are built into the core: at the first start, they are written in
+`<RetroArch system directory>/Sugarbox`.
+
+## Build
+
+```
+git submodule update --init --recursive
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+The core is `build/SugarLibRetro/sugarbox_libretro.so` (`.dll`, `.dylib`), with `SugarLibRetro/sugarbox_libretro.info`.
+
+`tools/retro_probe.cpp` is a minimal frontend to check the core without RetroArch (Linux):
+
+```
+g++ -std=c++17 -o retro_probe tools/retro_probe.cpp -ldl
+./retro_probe build/SugarLibRetro/sugarbox_libretro.so /tmp/system 300 out.ppm game.dsk
+```
