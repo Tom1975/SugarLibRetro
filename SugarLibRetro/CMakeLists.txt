@@ -1,63 +1,39 @@
-cmake_minimum_required(VERSION 3.0)
-project(SugarLibRetro)
+cmake_minimum_required(VERSION 3.16)
 
-file( GLOB SRCS
-	"*.cpp"
-	)
-
-file( GLOB HEADERS
-	"*.h"
+# Machine files (CONF), ROMs and Plus system cartridges, built into the core : at the first start, they are
+# written into <RetroArch system directory>/Sugarbox, where CPCCore reads them (see Resources.cpp).
+set(RESOURCES_ROOT ${PROJECT_SOURCE_DIR}/resources)
+file(GLOB_RECURSE RESOURCE_FILES CONFIGURE_DEPENDS ${RESOURCES_ROOT}/*)
+set(RESOURCES_CPP ${CMAKE_CURRENT_BINARY_DIR}/EmbeddedResources.cpp)
+add_custom_command(
+   OUTPUT ${RESOURCES_CPP}
+   COMMAND ${CMAKE_COMMAND} -DROOT=${RESOURCES_ROOT} -DOUTPUT=${RESOURCES_CPP} -P ${PROJECT_SOURCE_DIR}/cmake/EmbedResources.cmake
+   DEPENDS ${RESOURCE_FILES} ${PROJECT_SOURCE_DIR}/cmake/EmbedResources.cmake
+   COMMENT "Embedding the CPC resources"
 )
 
-add_library(SugarLibRetro SHARED ${SRCS} ${HEADERS}  )
-target_include_directories( SugarLibRetro PUBLIC ${CPCCORE})
-set_target_properties(${LIBRARY_NAME} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+add_library(sugarbox_libretro SHARED
+   libretro.cpp
+   RetroHost.cpp
+   RetroHost.h
+   Resources.cpp
+   Resources.h
+   ConfigurationManager.cpp
+   ConfigurationManager.h
+   ${RESOURCES_CPP}
+)
+target_include_directories(sugarbox_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(sugarbox_libretro PRIVATE CPCCoreEmu zlibstatic)
 
-set(CompilerFlags
-        CMAKE_CXX_FLAGS
-        CMAKE_CXX_FLAGS_DEBUG
-        CMAKE_CXX_FLAGS_RELEASE
-        CMAKE_CXX_FLAGS_RELWITHDEBINFO
-        CMAKE_C_FLAGS
-        CMAKE_C_FLAGS_DEBUG
-        CMAKE_C_FLAGS_RELEASE
-        )
+# RetroArch looks for <name>_libretro.<ext>, without the "lib" prefix
+set_target_properties(sugarbox_libretro PROPERTIES PREFIX "")
 
-set(CMAKE_CXX_STANDARD 17)
- 
-IF(MSVC)
-   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /std:c++17")  
-ENDIF(MSVC)
-
-if(CMAKE_COMPILER_IS_GNUCC OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-	set ( CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS} --std=c++1z )
-endif()
-
-foreach(CompilerFlag ${CompilerFlags})
-	string(REPLACE "/MD" "/MT" ${CompilerFlag} "${${CompilerFlag}}")
-endforeach()
-
-IF(CMAKE_BUILD_TYPE MATCHES "Debug")
-include_directories (SugarLibRetro
-					 ${ZLIBDIR}/lib
-                ${CpcCoreEmu_BINARY_DIR}/Debug
-					 )
-ELSE(CMAKE_BUILD_TYPE MATCHES "Release")
-include_directories (SugarLibRetro
-					 ${ZLIBDIR}/lib
-                ${CpcCoreEmu_BINARY_DIR}/Release
-					 )
-ENDIF(CMAKE_BUILD_TYPE MATCHES "Debug")
-
-if(MSVC)
-	target_link_libraries ( SugarLibRetro zlibstatic CPCCoreEmu)
-	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /std:c++17")  
-	ADD_DEFINITIONS(/arch:SSE2)
-else ()
-   if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-      target_link_libraries ( SugarLibRetro  m CPCCoreEmu zlib)
-   else()
-      target_link_libraries ( SugarLibRetro  m stdc++fs CPCCoreEmu zlib)
+if (MSVC)
+   target_compile_definitions(sugarbox_libretro PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+   target_compile_options(sugarbox_libretro PRIVATE -Wall)
+   if (NOT APPLE)
+      # Only the retro_* functions are exported
+      target_link_options(sugarbox_libretro PRIVATE -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/link.T -Wl,--no-undefined)
    endif()
 endif()
-
