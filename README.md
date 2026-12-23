@@ -6,9 +6,11 @@ emulator of the Amstrad CPC 464, 664, 6128 and 6128 Plus, for RetroArch and the 
 ## What works
 
 - Machines (core option `Machine`): CPC 6128 (UK, FR, SP), CPC 464 (UK, FR), CPC 664 (UK), CPC 6128 Plus (EN, FR).
-  A cartridge (`.cpr`) starts a 6128 Plus.
+  A cartridge (`.cpr`) starts a 6128 Plus. Core option `CRTC type`: the CRTC of the machine, or type 0 to 4.
 - Content: disks (`dsk`, `edsk`, `hfe`, `ipf`, `scp`, `raw`), tapes (`cdt`, `tzx`, `wav`, `voc`, `csw`), snapshots
-  (`sna`), cartridges (`cpr`). A disk or a tape is run at start (core option `Run the disk or tape at start`).
+  (`sna`), cartridges (`cpr`), lists of disks (`m3u`, one path a line). A disk or a tape is run at start (core option
+  `Run the disk or tape at start`).
+- Disk control: the frontend ejects the disk of drive A and inserts another one of the list (or adds one).
 - Picture: 768 x 272, the visible part of the PAL frame, 50.08 frames a second.
 - Sound: 44100 Hz stereo.
 - Keyboard: the keys of the host on the CPC matrix, by position (UK layout).

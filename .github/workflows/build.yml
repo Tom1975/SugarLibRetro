@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            core: sugarbox_libretro.so
+          - os: windows-latest
+            core: Release/sugarbox_libretro.dll
+          - os: macos-latest
+            core: sugarbox_libretro.dylib
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Check the core (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          g++ -std=c++17 -O1 -o retro_probe tools/retro_probe.cpp -ldl
+          mkdir -p system
+          ./retro_probe build/SugarLibRetro/sugarbox_libretro.so system 150 boot.ppm | tee probe.log
+          grep -q "save ok, load ok" probe.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sugarbox_libretro-${{ runner.os }}
+          path: |
+            build/SugarLibRetro/${{ matrix.core }}
+            SugarLibRetro/sugarbox_libretro.info
